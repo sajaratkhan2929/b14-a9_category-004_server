@@ -1,6 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import { env } from "./config/env.js";
+import { verifyToken } from "./middleware/auth.js";
 
 const app = express();
 
@@ -11,6 +12,9 @@ app.use(express.json());
 
 app.get("/", (_req: Request, res: Response) => {
   res.json({ success: true, message: "WedPlan API is running" });
+});
+app.get("/api/me", verifyToken, (req: Request, res: Response) => {
+  res.json({ success: true, user: req.user });
 });
 
 app.use((_req: Request, res: Response) => {
