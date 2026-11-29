@@ -56,3 +56,25 @@ export interface TransactionDoc {
   status: TransactionStatus;
   createdAt: Date;
 }
+
+export interface UserDoc {
+  _id: ObjectId;
+  name: string;
+  email: string;
+  image?: string | null;
+  role: UserRole;
+  isBlocked: boolean;
+  businessName?: string;
+  subscriptionPlan: SubscriptionPlan;
+  subscriptionExpiresAt?: Date | null;
+  createdAt: Date;
+}
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  subscriptionPlan: SubscriptionPlan;
+  subscriptionExpiresAt?: Date | null;
+}

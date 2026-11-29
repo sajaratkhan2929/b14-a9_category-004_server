@@ -1,6 +1,6 @@
 import { MongoClient, ServerApiVersion, type Db } from "mongodb";
 import { env } from "./env.js";
-import type { BookingDoc, ServiceDoc, TransactionDoc } from "../types/index.js";
+import type { BookingDoc, ServiceDoc, TransactionDoc, UserDoc } from "../types/index.js";
 
 const client = new MongoClient(env.mongodbUri, {
   serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true },
@@ -23,6 +23,7 @@ export function getDb(): Db {
 }
 
 export const collections = {
+  users: () => getDb().collection<UserDoc>("users"),
   services: () => getDb().collection<ServiceDoc>("services"),
   bookings: () => getDb().collection<BookingDoc>("bookings"),
   transactions: () => getDb().collection<TransactionDoc>("transactions"),
