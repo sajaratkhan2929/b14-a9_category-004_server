@@ -10,4 +10,6 @@ export const env = {
   port: Number(process.env.PORT ?? 5000),
   nodeEnv: process.env.NODE_ENV ?? "development",
   clientUrl: required("CLIENT_URL"),
+  mongodbUri: required("MONGODB_URI"),
+  dbName: process.env.DB_NAME ?? "wedplan",
 };
