@@ -4,6 +4,8 @@ import { env } from "./config/env.js";
 import { verifyToken } from "./middleware/auth.js";
 import serviceRoutes from "./routes/service.routes.js";
 import vendorServiceRoutes from "./routes/vendorService.routes.js";
+import bookingRoutes from "./routes/booking.routes.js";
+import vendorBookingRoutes from "./routes/vendorBooking.routes.js";
 
 const app = express();
 
@@ -21,6 +23,9 @@ app.get("/api/me", verifyToken, (req: Request, res: Response) => {
 
 app.use("/api/services", serviceRoutes);
 app.use("/api/vendor/services", vendorServiceRoutes);
+
+app.use("/api/bookings", bookingRoutes);
+app.use("/api/vendor/bookings", vendorBookingRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ success: false, message: "Route not found" });
