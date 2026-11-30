@@ -2,6 +2,8 @@ import express, { type NextFunction, type Request, type Response } from "express
 import cors from "cors";
 import { env } from "./config/env.js";
 import { verifyToken } from "./middleware/auth.js";
+import serviceRoutes from "./routes/service.routes.js";
+import vendorServiceRoutes from "./routes/vendorService.routes.js";
 
 const app = express();
 
@@ -16,6 +18,9 @@ app.get("/", (_req: Request, res: Response) => {
 app.get("/api/me", verifyToken, (req: Request, res: Response) => {
   res.json({ success: true, user: req.user });
 });
+
+app.use("/api/services", serviceRoutes);
+app.use("/api/vendor/services", vendorServiceRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ success: false, message: "Route not found" });
