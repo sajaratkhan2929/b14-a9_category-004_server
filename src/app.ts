@@ -6,6 +6,10 @@ import serviceRoutes from "./routes/service.routes.js";
 import vendorServiceRoutes from "./routes/vendorService.routes.js";
 import bookingRoutes from "./routes/booking.routes.js";
 import vendorBookingRoutes from "./routes/vendorBooking.routes.js";
+import adminStatsRoutes from "./routes/adminStats.routes.js";
+import adminUserRoutes from "./routes/adminUsers.routes.js";
+import adminServiceRoutes from "./routes/adminServices.routes.js";
+import adminTransactionRoutes from "./routes/adminTransactions.routes.js";
 
 const app = express();
 
@@ -26,6 +30,11 @@ app.use("/api/vendor/services", vendorServiceRoutes);
 
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/vendor/bookings", vendorBookingRoutes);
+
+app.use("/api/admin/stats", adminStatsRoutes);
+app.use("/api/admin/users", adminUserRoutes);
+app.use("/api/admin/services", adminServiceRoutes);
+app.use("/api/admin/transactions", adminTransactionRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ success: false, message: "Route not found" });
