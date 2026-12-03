@@ -10,12 +10,15 @@ import adminStatsRoutes from "./routes/adminStats.routes.js";
 import adminUserRoutes from "./routes/adminUsers.routes.js";
 import adminServiceRoutes from "./routes/adminServices.routes.js";
 import adminTransactionRoutes from "./routes/adminTransactions.routes.js";
+import paymentRoutes from "./routes/payment.routes.js";
+import { stripeWebhookHandler } from "./routes/stripeWebhook.routes.js";
 
 const app = express();
 
 app.use(cors({ origin: env.clientUrl, credentials: true }));
-// Note: the Stripe webhook route must be registered BEFORE this line later,
-// because it needs the raw body.
+// Note: the Stripe 
+app.post("/api/payments/webhook", express.raw({ type: "application/json" }), stripeWebhookHandler);
+
 app.use(express.json());
 
 app.get("/", (_req: Request, res: Response) => {
@@ -35,6 +38,8 @@ app.use("/api/admin/stats", adminStatsRoutes);
 app.use("/api/admin/users", adminUserRoutes);
 app.use("/api/admin/services", adminServiceRoutes);
 app.use("/api/admin/transactions", adminTransactionRoutes);
+
+app.use("/api/payments", paymentRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ success: false, message: "Route not found" });
