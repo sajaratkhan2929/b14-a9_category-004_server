@@ -12,4 +12,6 @@ export const env = {
   clientUrl: required("CLIENT_URL"),
   mongodbUri: required("MONGODB_URI"),
   dbName: process.env.DB_NAME ?? "wedplan",
+  stripeSecretKey: required("STRIPE_SECRET_KEY"),
+  stripeWebhookSecret: required("STRIPE_WEBHOOK_SECRET"),
 };
