@@ -5,9 +5,13 @@ import { SERVICE_CATEGORIES } from "../types/index.js";
 const imgbbUrl = z
   .string()
   .url()
-  .refine((value) => new URL(value).hostname.endsWith("ibb.co"), {
-    message: "Images must be hosted on ImgBB",
-  });
+  .refine(
+    (value) => {
+      const url = new URL(value);
+      return url.protocol === "https:" && /(^|\.)ibb\.co(\.com)?$/.test(url.hostname);
+    },
+    { message: "Images must be hosted on ImgBB" },
+  );
 
 export const serviceBody = z.object({
   serviceName: z.string().trim().min(3).max(100),
