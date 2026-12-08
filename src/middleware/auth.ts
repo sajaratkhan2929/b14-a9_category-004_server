@@ -3,6 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 import { ObjectId } from "mongodb";
 import { env } from "../config/env.js";
 import { collections } from "../config/db.js";
+import "../types/express.js";
 
 // Better Auth (running in the Next.js client) publishes its public keys here.
 const jwks = createRemoteJWKSet(new URL(`${env.clientUrl}/api/auth/jwks`));

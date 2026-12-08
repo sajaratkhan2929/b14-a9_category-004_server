@@ -12,6 +12,7 @@ import adminServiceRoutes from "./routes/adminServices.routes.js";
 import adminTransactionRoutes from "./routes/adminTransactions.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import { stripeWebhookHandler } from "./routes/stripeWebhook.routes.js";
+import "./types/express.js";
 
 const app = express();
 
