@@ -35,14 +35,17 @@ async function setFree(vendorId: ObjectId): Promise<void> {
 
 async function handleEvent(event: Stripe.Event): Promise<void> {
   switch (event.type) {
-    case "checkout.session.completed": {
+       case "checkout.session.completed": {
       const session = event.data.object;
+      
       if (session.payment_status !== "paid") return;
 
       const transaction = await collections
         .transactions()
         .findOne({ stripeSessionId: session.id });
+      
       if (!transaction) return;
+      
 
       const subscriptionId =
         typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
