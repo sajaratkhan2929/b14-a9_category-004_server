@@ -44,7 +44,7 @@ export async function verifyToken(
       name: user.name,
       email: user.email,
       role: user.role,
-      subscriptionPlan: user.subscriptionPlan,
+            subscriptionPlan: user.subscriptionPlan ?? "free",
       subscriptionExpiresAt: user.subscriptionExpiresAt,
     };
     next();
