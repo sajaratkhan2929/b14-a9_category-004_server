@@ -14,7 +14,7 @@ const router = Router();
 // Every route below needs a valid token AND the vendor role.
 router.use(verifyToken, requireRole("vendor"));
 
-// GET /api/payments/subscription - my current plan
+// GET /api/payments/subscription - my current plan and the Premium price
 router.get("/subscription", (req, res) => {
   const user = req.user!;
   res.json({
@@ -22,6 +22,8 @@ router.get("/subscription", (req, res) => {
     data: {
       plan: isPremium(user) ? "premium" : "free",
       expiresAt: user.subscriptionExpiresAt ?? null,
+      price: PREMIUM_PRICE_CENTS / 100,
+      currency: PREMIUM_CURRENCY,
     },
   });
 });
@@ -107,6 +109,23 @@ router.get(
         currency: transaction.currency,
       },
     });
+  }),
+);
+
+// GET /api/payments/history - my own payments only
+router.get(
+  "/history",
+  asyncHandler(async (req, res) => {
+    const data = await collections
+      .transactions()
+      .find(
+        { vendorId: new ObjectId(req.user!.id) },
+        { projection: { plan: 1, amount: 1, currency: 1, status: 1, createdAt: 1 } },
+      )
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .toArray();
+    res.json({ success: true, data });
   }),
 );
 
