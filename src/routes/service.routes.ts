@@ -96,13 +96,19 @@ router.get(
 );
 
 // GET /api/services/locations  (for the location filter dropdown)
+// Uses aggregate because the MongoDB connection runs with apiStrict, which blocks distinct.
 router.get(
   "/locations",
   asyncHandler(async (_req, res) => {
-    const locations = await collections
+    const rows = await collections
       .services()
-      .distinct("location", { status: "approved", isActive: true });
-    res.json({ success: true, data: locations.sort() });
+      .aggregate<{ _id: string }>([
+        { $match: { status: "approved", isActive: true } },
+        { $group: { _id: "$location" } },
+        { $sort: { _id: 1 } },
+      ])
+      .toArray();
+    res.json({ success: true, data: rows.map((row) => row._id) });
   }),
 );
 
