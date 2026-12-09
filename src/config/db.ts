@@ -4,6 +4,11 @@ import type { BookingDoc, ServiceDoc, TransactionDoc, UserDoc } from "../types/i
 
 const client = new MongoClient(env.mongodbUri, {
   serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true },
+  serverSelectionTimeoutMS: 10000,
+  connectTimeoutMS: 10000,
+  maxPoolSize: 5,
+  minPoolSize: 0,
+  maxIdleTimeMS: 5000,
 });
 
 let db: Db | null = null;
