@@ -20,8 +20,17 @@ export async function verifyToken(
   }
 
   try {
-    const token = header.slice("Bearer ".length);
-    const { payload } = await jwtVerify(token, jwks, { issuer: env.clientUrl });
+    const token = header.slice("Bearer ".length).trim();
+    if (!token) {
+      res.status(401).json({ success: false, message: "Authentication required" });
+      return;
+    }
+
+    // Verify signature, issuer, audience, and expiry against Better Auth's public JWKS.
+    const { payload } = await jwtVerify(token, jwks, {
+      issuer: env.clientUrl,
+      audience: env.clientUrl,
+    });
 
     const userId = payload.sub;
     if (!userId || !ObjectId.isValid(userId)) {
@@ -45,11 +54,13 @@ export async function verifyToken(
       name: user.name,
       email: user.email,
       role: user.role,
-            subscriptionPlan: user.subscriptionPlan ?? "free",
+      subscriptionPlan: user.subscriptionPlan ?? "free",
       subscriptionExpiresAt: user.subscriptionExpiresAt,
     };
     next();
-  } catch {
+  } catch (error) {
+    // Do not leak token or verification details to the client.
+    console.warn("JWT verification failed:", error instanceof Error ? error.message : "Unknown error");
     res.status(401).json({ success: false, message: "Invalid or expired token" });
   }
 }
