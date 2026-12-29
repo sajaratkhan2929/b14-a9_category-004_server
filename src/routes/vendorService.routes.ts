@@ -88,8 +88,22 @@ router.post("/", asyncHandler(async (req, res) => {
   };
 
   const created = await withVendorServiceLock(vendorId, async (session, vendor) => {
-    if (!isPremium(asAuthUser(vendor)) &&
-        (await countActiveServices(vendorId, session)) >= FREE_SERVICE_LIMIT) return null;
+    if (!isPremium(asAuthUser(vendor))) {
+      // Count every existing submission, including inactive and rejected ones.
+      // The persisted counter also remembers posts that were later deleted.
+      const existingPosts = await collections.services().countDocuments(
+        { vendorId },
+        { session },
+      );
+      const postsUsed = Math.max(vendor.servicePostCount ?? 0, existingPosts);
+      if (postsUsed >= FREE_SERVICE_LIMIT) return null;
+
+      await collections.users().updateOne(
+        { _id: vendorId, role: "vendor" },
+        { $set: { servicePostCount: postsUsed + 1 } },
+        { session },
+      );
+    }
     const result = await collections.services().insertOne(doc, { session });
     return { ...doc, _id: result.insertedId };
   });
@@ -117,12 +131,6 @@ router.put("/:id", asyncHandler(async (req, res) => {
       { session },
     );
     if (!current) return null;
-
-    const becomesCounted = current.isActive && current.status === "rejected";
-    if (becomesCounted && !isPremium(asAuthUser(vendor)) &&
-        (await countActiveServices(service.vendorId, session, service._id)) >= FREE_SERVICE_LIMIT) {
-      return null;
-    }
 
     await collections.services().updateOne(
       { _id: service._id, vendorId: service.vendorId },
@@ -157,10 +165,6 @@ router.patch("/:id/availability", asyncHandler(async (req, res) => {
     );
     if (!current) return false;
 
-    if (isActive && !current.isActive && !isPremium(asAuthUser(vendor)) &&
-        (await countActiveServices(service.vendorId, session, service._id)) >= FREE_SERVICE_LIMIT) {
-      return false;
-    }
     await collections.services().updateOne(
       { _id: service._id, vendorId: service.vendorId },
       { $set: { isActive } },
