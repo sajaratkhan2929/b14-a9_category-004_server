@@ -26,12 +26,36 @@ async function setPremium(vendorId: ObjectId, expiresAt: Date): Promise<void> {
     .users()
     .updateOne(
       { _id: vendorId, role: "vendor" },
-      { $set: { subscriptionPlan: "premium", subscriptionExpiresAt: expiresAt } },
+      {
+        $set: { subscriptionPlan: "premium" },
+        // Older duplicate-subscription events must never shorten the vendor's
+        // access period when a newer active subscription already exists.
+        $max: { subscriptionExpiresAt: expiresAt },
+      },
     );
 
   if (result.matchedCount === 0) {
     throw new Error(`Premium subscription vendor not found: ${vendorId.toString()}`);
   }
+}
+
+async function syncVendorSubscriptionState(vendorId: ObjectId): Promise<void> {
+  const subscriptions = await stripe.subscriptions.list({ status: "all", limit: 100 });
+  const activeForVendor = subscriptions.data.filter(
+    (subscription) =>
+      subscription.metadata?.vendorId === vendorId.toString() &&
+      ["active", "trialing", "past_due"].includes(subscription.status),
+  );
+
+  if (activeForVendor.length === 0) {
+    await setFree(vendorId);
+    return;
+  }
+
+  const latestExpiry = activeForVendor
+    .map(periodEnd)
+    .reduce((latest, expiry) => (expiry > latest ? expiry : latest));
+  await setPremium(vendorId, latestExpiry);
 }
 
 async function setFree(vendorId: ObjectId): Promise<void> {
@@ -115,10 +139,13 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
         event.type === "customer.subscription.updated" &&
         ["active", "trialing", "past_due"].includes(subscription.status);
 
+      // A vendor may temporarily have more than one subscription (for
+      // example, legacy duplicate checkouts). Removing one must not downgrade
+      // the vendor while another valid subscription remains active.
       if (stillValid) {
         await setPremium(new ObjectId(vendorId), periodEnd(subscription));
       } else {
-        await setFree(new ObjectId(vendorId));
+        await syncVendorSubscriptionState(new ObjectId(vendorId));
       }
       return;
     }
