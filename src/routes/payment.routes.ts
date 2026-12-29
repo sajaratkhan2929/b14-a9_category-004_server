@@ -7,7 +7,7 @@ import { verifyToken } from "../middleware/auth.js";
 import { requireRole } from "../middleware/roles.js";
 import type { TransactionDoc } from "../types/index.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { PREMIUM_CURRENCY, PREMIUM_PRICE_CENTS, isPremium } from "../utils/plan.js";
+import { FREE_SERVICE_LIMIT, PREMIUM_CURRENCY, PREMIUM_PRICE_CENTS, isPremium } from "../utils/plan.js";
 
 const router = Router();
 
