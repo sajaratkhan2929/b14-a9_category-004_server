@@ -6,7 +6,6 @@ import { verifyToken } from "../middleware/auth.js";
 import { requireRole } from "../middleware/roles.js";
 import { serviceStatusBody } from "../schemas/admin.schema.js";
 import { SERVICE_CATEGORIES } from "../types/index.js";
-import { FREE_SERVICE_LIMIT, isPremium } from "../utils/plan.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { escapeRegex } from "../utils/escapeRegex.js";
 import { validationMessage } from "../utils/validationMessage.js";
@@ -112,28 +111,6 @@ router.patch(
       const current = await collections.services().findOne({ _id: serviceId }, { session });
       if (!current) return true;
 
-      const becomesCounted = current.isActive &&
-        !["pending", "approved"].includes(current.status) &&
-        ["pending", "approved"].includes(parsed.data.status);
-      const premium = isPremium({
-        id: vendor._id.toString(),
-        name: vendor.name,
-        email: vendor.email,
-        role: vendor.role,
-        subscriptionPlan: vendor.subscriptionPlan ?? "free",
-        subscriptionExpiresAt: vendor.subscriptionExpiresAt,
-      });
-
-      if (becomesCounted && !premium) {
-        const activeCount = await collections.services().countDocuments({
-          vendorId: current.vendorId,
-          isActive: true,
-          status: { $in: ["pending", "approved"] },
-          _id: { $ne: serviceId },
-        }, { session });
-        if (activeCount >= FREE_SERVICE_LIMIT) return false;
-      }
-
       await collections.services().updateOne(
         { _id: serviceId },
         { $set: { status: parsed.data.status } },
@@ -146,7 +123,7 @@ router.patch(
       res.status(403).json({
         success: false,
         code: "PLAN_LIMIT",
-        message: `This vendor's Free plan allows up to ${FREE_SERVICE_LIMIT} active services. The service cannot be approved until the vendor frees a slot or upgrades.`,
+        message: "Could not update this service. Please refresh and try again.",
       });
       return;
     }
