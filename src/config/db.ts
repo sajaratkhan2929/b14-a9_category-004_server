@@ -1,4 +1,4 @@
-import { MongoClient, ServerApiVersion, type Db } from "mongodb";
+import { MongoClient, ServerApiVersion, type ClientSession, type Db } from "mongodb";
 import { env } from "./env.js";
 import type { BookingDoc, ServiceDoc, TransactionDoc, UserDoc } from "../types/index.js";
 
@@ -20,6 +20,33 @@ export async function connectDB(): Promise<Db> {
   await createIndexes(db);
   console.log(`MongoDB connected: ${env.dbName}`);
   return db;
+}
+
+export async function withVendorServiceLock<T>(
+  vendorId: import("mongodb").ObjectId,
+  operation: (session: ClientSession, vendor: UserDoc) => Promise<T>,
+): Promise<T> {
+  const session = client.startSession();
+  let result!: T;
+
+  try {
+    await session.withTransaction(async () => {
+      // This write serializes service-limit checks for the same vendor.
+      // Concurrent transactions contend on this user document and retry.
+      await collections.users().updateOne(
+        { _id: vendorId },
+        { $inc: { serviceLimitVersion: 1 } },
+        { session },
+      );
+      const vendor = await collections.users().findOne({ _id: vendorId }, { session });
+      if (!vendor) throw new Error("Vendor account not found");
+
+      result = await operation(session, vendor);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
 }
 
 export function getDb(): Db {
