@@ -47,7 +47,7 @@ async function loadOwnedService(req: Request, res: Response): Promise<ServiceDoc
   return service;
 }
 
-const planLimitMessage = `Free plan allows up to ${FREE_SERVICE_LIMIT} active services. Upgrade to Premium for unlimited services.`;
+const planLimitMessage = `Free plan allows up to ${FREE_SERVICE_LIMIT} service posts in total. Upgrade to Premium to post more services.`;
 
 router.get("/", asyncHandler(async (req, res) => {
   const data = await collections.services()
@@ -111,7 +111,7 @@ router.put("/:id", asyncHandler(async (req, res) => {
     return;
   }
 
-  const updated = await withVendorServiceLock(service.vendorId, async (session, vendor) => {
+  const updated = await withVendorServiceLock(service.vendorId, async (session) => {
     const current = await collections.services().findOne(
       { _id: service._id, vendorId: service.vendorId },
       { session },
