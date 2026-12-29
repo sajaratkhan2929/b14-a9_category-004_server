@@ -104,7 +104,10 @@ router.patch(
       .bookings()
       .updateOne(
         { _id: booking._id, vendorId: booking.vendorId, status: "pending" },
-        { $set: { status: parsed.data.status } },
+        {
+          $set: { status: parsed.data.status },
+          ...(parsed.data.status === "rejected" ? { $unset: { activeBookingKey: "" } } : {}),
+        },
       );
     if (result.matchedCount === 0) {
       res.status(409).json({
