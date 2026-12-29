@@ -33,13 +33,82 @@ router.post(
   "/checkout-session",
   asyncHandler(async (req, res) => {
     const user = req.user!;
-    if (isPremium(user)) {
-      res.status(409).json({ success: false, message: "You already have an active Premium plan" });
+    const vendorId = new ObjectId(user.id);
+    const lockTime = new Date();
+    const staleLockBefore = new Date(lockTime.getTime() - 10 * 60 * 1000);
+
+    // Acquire a short per-vendor lock so rapid/double clicks cannot create
+    // multiple Checkout Sessions before the first transaction is inserted.
+    const lock = await collections.users().updateOne(
+      {
+        _id: vendorId,
+        role: "vendor",
+        $or: [
+          { checkoutSessionLockAt: { $exists: false } },
+          { checkoutSessionLockAt: null },
+          { checkoutSessionLockAt: { $lt: staleLockBefore } },
+        ],
+      },
+      { $set: { checkoutSessionLockAt: lockTime } },
+    );
+
+    if (lock.modifiedCount !== 1) {
+      res.status(409).json({
+        success: false,
+        message: "A checkout is already being started. Please wait a moment and try again.",
+      });
       return;
     }
 
-    // The vendor is always the logged-in user, never an ID sent by the client.
-    const session = await stripe.checkout.sessions.create({
+    try {
+      // Always use the current database subscription state, not a potentially
+      // stale JWT snapshot, when deciding whether Premium checkout is allowed.
+      const currentVendor = await collections.users().findOne(
+        { _id: vendorId, role: "vendor" },
+      );
+      if (!currentVendor) {
+        res.status(404).json({ success: false, message: "Vendor account not found" });
+        return;
+      }
+      if (isPremium(currentVendor)) {
+        res.status(409).json({ success: false, message: "You already have an active Premium plan" });
+        return;
+      }
+
+      // Reuse an existing open checkout, and never create another subscription
+      // while a previous payment is still completing or awaiting its webhook.
+      const pendingTransactions = await collections.transactions()
+        .find({ vendorId, status: "pending" })
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .toArray();
+
+      for (const pending of pendingTransactions) {
+        const existingSession = await stripe.checkout.sessions.retrieve(pending.stripeSessionId);
+        if (existingSession.status === "expired") {
+          await collections.transactions().updateOne(
+            { _id: pending._id, status: "pending" },
+            { $set: { status: "expired" } },
+          );
+          continue;
+        }
+
+        if (existingSession.status === "open" && existingSession.url) {
+          res.json({ success: true, url: existingSession.url });
+          return;
+        }
+
+        // A completed session may be paid while the webhook is still retrying.
+        // Fail closed rather than creating a duplicate subscription.
+        res.status(409).json({
+          success: false,
+          message: "Your previous payment is being confirmed. Please refresh your plan status shortly.",
+        });
+        return;
+      }
+
+      // The vendor is always the logged-in user, never an ID sent by the client.
+      const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer_email: user.email,
       client_reference_id: user.id,
@@ -73,9 +142,15 @@ router.post(
       status: "pending",
       createdAt: new Date(),
     };
-    await collections.transactions().insertOne(transaction);
+      await collections.transactions().insertOne(transaction);
 
-    res.json({ success: true, url: session.url });
+      res.json({ success: true, url: session.url });
+    } finally {
+      await collections.users().updateOne(
+        { _id: vendorId },
+        { $unset: { checkoutSessionLockAt: "" } },
+      );
+    }
   }),
 );
 
