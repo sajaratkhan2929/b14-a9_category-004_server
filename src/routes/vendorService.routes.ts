@@ -74,22 +74,24 @@ router.post("/", asyncHandler(async (req, res) => {
   };
 
   const created = await withVendorServiceLock(vendorId, async (session, vendor) => {
-    if (!isPremium(asAuthUser(vendor))) {
-      // Count every existing submission, including inactive and rejected ones.
-      // The persisted counter also remembers posts that were later deleted.
-      const existingPosts = await collections.services().countDocuments(
-        { vendorId },
-        { session },
-      );
-      const postsUsed = Math.max(vendor.servicePostCount ?? 0, existingPosts);
-      if (postsUsed >= FREE_SERVICE_LIMIT) return null;
+    // Count every submission, including inactive, rejected and previously
+    // deleted services. Persist the counter for Premium posts too, so a later
+    // downgrade cannot reset the Vendor's historical post usage.
+    const existingPosts = await collections.services().countDocuments(
+      { vendorId },
+      { session },
+    );
+    const postsUsed = Math.max(vendor.servicePostCount ?? 0, existingPosts);
+    const premium = isPremium(asAuthUser(vendor));
 
-      await collections.users().updateOne(
-        { _id: vendorId, role: "vendor" },
-        { $set: { servicePostCount: postsUsed + 1 } },
-        { session },
-      );
-    }
+    if (!premium && postsUsed >= FREE_SERVICE_LIMIT) return null;
+
+    await collections.users().updateOne(
+      { _id: vendorId, role: "vendor" },
+      { $set: { servicePostCount: postsUsed + 1 } },
+      { session },
+    );
+
     const result = await collections.services().insertOne(doc, { session });
     return { ...doc, _id: result.insertedId };
   });
