@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from "express";
-import { ObjectId, type Filter, type ClientSession } from "mongodb";
+import { ObjectId } from "mongodb";
 import type { ZodError } from "zod";
 import { collections, withVendorServiceLock } from "../config/db.js";
 import { verifyToken } from "../middleware/auth.js";
@@ -27,20 +27,6 @@ function asAuthUser(user: UserDoc): AuthUser {
     subscriptionPlan: user.subscriptionPlan ?? "free",
     subscriptionExpiresAt: user.subscriptionExpiresAt,
   };
-}
-
-async function countActiveServices(
-  vendorId: ObjectId,
-  session: ClientSession,
-  excludeId?: ObjectId,
-): Promise<number> {
-  const filter: Filter<ServiceDoc> = {
-    vendorId,
-    isActive: true,
-    status: { $in: ["pending", "approved"] },
-  };
-  if (excludeId) filter._id = { $ne: excludeId };
-  return collections.services().countDocuments(filter, { session });
 }
 
 async function loadOwnedService(req: Request, res: Response): Promise<ServiceDoc | null> {
