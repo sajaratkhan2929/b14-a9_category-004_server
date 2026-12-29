@@ -101,6 +101,12 @@ router.post(
       return;
     }
 
+    const activeBookingKey = [
+      service._id!.toString(),
+      customerId.toString(),
+      eventDate.toISOString(),
+    ].join(":");
+
     const doc: BookingDoc = {
       serviceId: service._id!,
       vendorId: service.vendorId, // taken from the service, never from the client
@@ -109,10 +115,29 @@ router.post(
       eventLocation,
       message,
       status: "pending",
+      activeBookingKey,
       createdAt: new Date(),
     };
-    const result = await collections.bookings().insertOne(doc);
-    res.status(201).json({ success: true, data: { ...doc, _id: result.insertedId } });
+
+    try {
+      const result = await collections.bookings().insertOne(doc);
+      res.status(201).json({ success: true, data: { ...doc, _id: result.insertedId } });
+    } catch (error) {
+      // A concurrent request may win the unique-index race after our read check.
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === 11000
+      ) {
+        res.status(409).json({
+          success: false,
+          message: "You already have an active request for this service on that date",
+        });
+        return;
+      }
+      throw error;
+    }
   }),
 );
 
@@ -181,7 +206,7 @@ router.patch(
       .bookings()
       .updateOne(
         { _id: booking._id, customerId: booking.customerId, status: "pending" },
-        { $set: { status: "cancelled" } },
+        { $set: { status: "cancelled" }, $unset: { activeBookingKey: "" } },
       );
     if (result.matchedCount === 0) {
       res
