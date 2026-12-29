@@ -109,8 +109,11 @@ router.patch(
     }
 
     const updated = await withVendorServiceLock(existing.vendorId, async (session, vendor) => {
-      const becomesCounted = existing.isActive &&
-        !["pending", "approved"].includes(existing.status) &&
+      const current = await collections.services().findOne({ _id: serviceId }, { session });
+      if (!current) return true;
+
+      const becomesCounted = current.isActive &&
+        !["pending", "approved"].includes(current.status) &&
         ["pending", "approved"].includes(parsed.data.status);
       const premium = isPremium({
         id: vendor._id.toString(),
@@ -123,7 +126,7 @@ router.patch(
 
       if (becomesCounted && !premium) {
         const activeCount = await collections.services().countDocuments({
-          vendorId: existing.vendorId,
+          vendorId: current.vendorId,
           isActive: true,
           status: { $in: ["pending", "approved"] },
           _id: { $ne: serviceId },
