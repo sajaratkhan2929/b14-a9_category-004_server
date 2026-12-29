@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { ObjectId, type Document } from "mongodb";
 import { z } from "zod";
-import { collections } from "../config/db.js";
+import { collections, withVendorServiceLock } from "../config/db.js";
 import { verifyToken } from "../middleware/auth.js";
 import { requireRole } from "../middleware/roles.js";
 import { serviceStatusBody } from "../schemas/admin.schema.js";
 import { SERVICE_CATEGORIES } from "../types/index.js";
+import { FREE_SERVICE_LIMIT, isPremium } from "../utils/plan.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { escapeRegex } from "../utils/escapeRegex.js";
 import { validationMessage } from "../utils/validationMessage.js";
@@ -100,11 +101,50 @@ router.patch(
       return;
     }
 
-    const result = await collections
-      .services()
-      .updateOne({ _id: new ObjectId(id) }, { $set: { status: parsed.data.status } });
-    if (result.matchedCount === 0) {
+    const serviceId = new ObjectId(id);
+    const existing = await collections.services().findOne({ _id: serviceId });
+    if (!existing) {
       res.status(404).json({ success: false, message: "Service not found" });
+      return;
+    }
+
+    const updated = await withVendorServiceLock(existing.vendorId, async (session, vendor) => {
+      const becomesCounted = existing.isActive &&
+        !["pending", "approved"].includes(existing.status) &&
+        ["pending", "approved"].includes(parsed.data.status);
+      const premium = isPremium({
+        id: vendor._id.toString(),
+        name: vendor.name,
+        email: vendor.email,
+        role: vendor.role,
+        subscriptionPlan: vendor.subscriptionPlan ?? "free",
+        subscriptionExpiresAt: vendor.subscriptionExpiresAt,
+      });
+
+      if (becomesCounted && !premium) {
+        const activeCount = await collections.services().countDocuments({
+          vendorId: existing.vendorId,
+          isActive: true,
+          status: { $in: ["pending", "approved"] },
+          _id: { $ne: serviceId },
+        }, { session });
+        if (activeCount >= FREE_SERVICE_LIMIT) return false;
+      }
+
+      await collections.services().updateOne(
+        { _id: serviceId },
+        { $set: { status: parsed.data.status } },
+        { session },
+      );
+      return true;
+    });
+
+    if (!updated) {
+      res.status(403).json({
+        success: false,
+        code: "PLAN_LIMIT",
+        message: `This vendor's Free plan allows up to ${FREE_SERVICE_LIMIT} active services. The service cannot be approved until the vendor frees a slot or upgrades.`,
+      });
       return;
     }
     res.json({ success: true, message: `Service ${parsed.data.status}` });
