@@ -45,6 +45,12 @@ async function createIndexes(database: Db): Promise<void> {
     { key: { vendorId: 1 } },
     { key: { serviceId: 1, eventDate: 1 } },
   ]);
+  // Only pending/accepted bookings carry this key. The unique sparse index
+  // prevents simultaneous duplicate requests without changing legacy records.
+  await database.collection("bookings").createIndex(
+    { activeBookingKey: 1 },
+    { unique: true, sparse: true, name: "unique_active_booking_key" },
+  );
   await database
     .collection("transactions")
     .createIndex({ stripeSessionId: 1 }, { unique: true });
