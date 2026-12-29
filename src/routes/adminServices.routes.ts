@@ -107,7 +107,7 @@ router.patch(
       return;
     }
 
-    const updated = await withVendorServiceLock(existing.vendorId, async (session, vendor) => {
+    const updated = await withVendorServiceLock(existing.vendorId, async (session) => {
       const current = await collections.services().findOne({ _id: serviceId }, { session });
       if (!current) return true;
 
