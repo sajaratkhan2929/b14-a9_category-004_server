@@ -69,6 +69,7 @@ export interface UserDoc {
   subscriptionPlan: SubscriptionPlan;
   subscriptionExpiresAt?: Date | null;
   serviceLimitVersion?: number;
+  checkoutSessionLockAt?: Date | null;
   createdAt: Date;
 }
 
