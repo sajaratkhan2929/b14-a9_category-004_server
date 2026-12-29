@@ -5,14 +5,20 @@ import { collections } from "../config/db.js";
 import { env } from "../config/env.js";
 import { stripe } from "../config/stripe.js";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 // The location of the billing period end differs between Stripe API versions.
 function periodEnd(subscription: Stripe.Subscription): Date {
   const item = subscription.items.data[0] as unknown as { current_period_end?: number };
   const legacy = subscription as unknown as { current_period_end?: number };
   const seconds = item?.current_period_end ?? legacy.current_period_end;
-  return seconds ? new Date(seconds * 1000) : new Date(Date.now() + 31 * DAY_MS);
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds <= 0) {
+    throw new Error("Stripe subscription is missing a valid billing period end");
+  }
+
+  const end = new Date(seconds * 1000);
+  if (Number.isNaN(end.getTime())) {
+    throw new Error("Stripe returned an invalid subscription billing period end");
+  }
+  return end;
 }
 
 async function setPremium(vendorId: ObjectId, expiresAt: Date): Promise<void> {
@@ -70,9 +76,10 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
         },
       );
 
-      const expiresAt = subscriptionId
-        ? periodEnd(await stripe.subscriptions.retrieve(subscriptionId))
-        : new Date(Date.now() + 31 * DAY_MS);
+      if (!subscriptionId) {
+        throw new Error(`Completed subscription checkout has no subscription ID: ${session.id}`);
+      }
+      const expiresAt = periodEnd(await stripe.subscriptions.retrieve(subscriptionId));
       await setPremium(transaction.vendorId, expiresAt);
       return;
     }
