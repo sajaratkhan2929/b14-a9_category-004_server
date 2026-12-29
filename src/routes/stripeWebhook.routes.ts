@@ -16,12 +16,16 @@ function periodEnd(subscription: Stripe.Subscription): Date {
 }
 
 async function setPremium(vendorId: ObjectId, expiresAt: Date): Promise<void> {
-  await collections
+  const result = await collections
     .users()
     .updateOne(
       { _id: vendorId, role: "vendor" },
       { $set: { subscriptionPlan: "premium", subscriptionExpiresAt: expiresAt } },
     );
+
+  if (result.matchedCount === 0) {
+    throw new Error(`Premium subscription vendor not found: ${vendorId.toString()}`);
+  }
 }
 
 async function setFree(vendorId: ObjectId): Promise<void> {
@@ -44,7 +48,11 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
         .transactions()
         .findOne({ stripeSessionId: session.id });
       
-      if (!transaction) return;
+      // The checkout session can complete before its transaction insert becomes visible.
+      // Return 500 so Stripe retries instead of acknowledging and losing the payment event.
+      if (!transaction) {
+        throw new Error(`Transaction not found for completed Stripe session: ${session.id}`);
+      }
       
 
       const subscriptionId =
