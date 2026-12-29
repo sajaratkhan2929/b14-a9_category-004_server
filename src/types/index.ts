@@ -68,6 +68,7 @@ export interface UserDoc {
   businessName?: string;
   subscriptionPlan: SubscriptionPlan;
   subscriptionExpiresAt?: Date | null;
+  serviceLimitVersion?: number;
   createdAt: Date;
 }
 
