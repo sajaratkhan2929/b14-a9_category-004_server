@@ -15,18 +15,32 @@ const router = Router();
 router.use(verifyToken, requireRole("vendor"));
 
 // GET /api/payments/subscription - my current plan and the Premium price
-router.get("/subscription", (req, res) => {
+router.get("/subscription", asyncHandler(async (req, res) => {
   const user = req.user!;
+  const vendorId = new ObjectId(user.id);
+  const [vendor, existingPosts] = await Promise.all([
+    collections.users().findOne({ _id: vendorId, role: "vendor" }),
+    collections.services().countDocuments({ vendorId }),
+  ]);
+  if (!vendor) {
+    res.status(404).json({ success: false, message: "Vendor account not found" });
+    return;
+  }
+  const postsUsed = Math.max(vendor.servicePostCount ?? 0, existingPosts);
+  const premium = isPremium(vendor);
   res.json({
     success: true,
     data: {
-      plan: isPremium(user) ? "premium" : "free",
-      expiresAt: user.subscriptionExpiresAt ?? null,
+      plan: premium ? "premium" : "free",
+      expiresAt: vendor.subscriptionExpiresAt ?? null,
       price: PREMIUM_PRICE_CENTS / 100,
       currency: PREMIUM_CURRENCY,
+      servicePostsUsed: postsUsed,
+      servicePostLimit: premium ? null : FREE_SERVICE_LIMIT,
+      canPostService: premium || postsUsed < FREE_SERVICE_LIMIT,
     },
   });
-});
+}));
 
 // POST /api/payments/checkout-session - start a Premium checkout
 router.post(
