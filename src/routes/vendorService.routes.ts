@@ -112,7 +112,13 @@ router.put("/:id", asyncHandler(async (req, res) => {
   }
 
   const updated = await withVendorServiceLock(service.vendorId, async (session, vendor) => {
-    const becomesCounted = service.isActive && service.status === "rejected";
+    const current = await collections.services().findOne(
+      { _id: service._id, vendorId: service.vendorId },
+      { session },
+    );
+    if (!current) return null;
+
+    const becomesCounted = current.isActive && current.status === "rejected";
     if (becomesCounted && !isPremium(asAuthUser(vendor)) &&
         (await countActiveServices(service.vendorId, session, service._id)) >= FREE_SERVICE_LIMIT) {
       return null;
@@ -145,7 +151,13 @@ router.patch("/:id/availability", asyncHandler(async (req, res) => {
 
   const { isActive } = parsed.data;
   const allowed = await withVendorServiceLock(service.vendorId, async (session, vendor) => {
-    if (isActive && !service.isActive && !isPremium(asAuthUser(vendor)) &&
+    const current = await collections.services().findOne(
+      { _id: service._id, vendorId: service.vendorId },
+      { session },
+    );
+    if (!current) return false;
+
+    if (isActive && !current.isActive && !isPremium(asAuthUser(vendor)) &&
         (await countActiveServices(service.vendorId, session, service._id)) >= FREE_SERVICE_LIMIT) {
       return false;
     }
