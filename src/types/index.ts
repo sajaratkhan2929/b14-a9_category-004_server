@@ -40,6 +40,7 @@ export interface BookingDoc {
   eventLocation: string;
   message?: string;
   status: BookingStatus;
+  activeBookingKey?: string;
   createdAt: Date;
 }
 
