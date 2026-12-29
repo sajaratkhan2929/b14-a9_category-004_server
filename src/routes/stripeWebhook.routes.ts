@@ -40,12 +40,19 @@ async function setPremium(vendorId: ObjectId, expiresAt: Date): Promise<void> {
 }
 
 async function syncVendorSubscriptionState(vendorId: ObjectId): Promise<void> {
-  const subscriptions = await stripe.subscriptions.list({ status: "all", limit: 100 });
-  const activeForVendor = subscriptions.data.filter(
-    (subscription) =>
+  const activeForVendor: Stripe.Subscription[] = [];
+
+  // Stripe list responses are auto-paginated by the async iterator. Do not
+  // stop at the first 100 records: an older/duplicate subscription must not
+  // hide another valid subscription on a later page.
+  for await (const subscription of stripe.subscriptions.list({ status: "all", limit: 100 })) {
+    if (
       subscription.metadata?.vendorId === vendorId.toString() &&
-      ["active", "trialing", "past_due"].includes(subscription.status),
-  );
+      ["active", "trialing"].includes(subscription.status)
+    ) {
+      activeForVendor.push(subscription);
+    }
+  }
 
   if (activeForVendor.length === 0) {
     await setFree(vendorId);
@@ -103,8 +110,14 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
       if (!subscriptionId) {
         throw new Error(`Completed subscription checkout has no subscription ID: ${session.id}`);
       }
-      const expiresAt = periodEnd(await stripe.subscriptions.retrieve(subscriptionId));
-      await setPremium(transaction.vendorId, expiresAt);
+      const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      if (["active", "trialing"].includes(subscription.status)) {
+        await setPremium(transaction.vendorId, periodEnd(subscription));
+      } else {
+        // A paid Checkout event alone is not enough to grant ongoing access
+        // if Stripe already reports the subscription as unpaid or inactive.
+        await syncVendorSubscriptionState(transaction.vendorId);
+      }
       return;
     }
 
@@ -137,7 +150,7 @@ async function handleEvent(event: Stripe.Event): Promise<void> {
 
       const stillValid =
         event.type === "customer.subscription.updated" &&
-        ["active", "trialing", "past_due"].includes(subscription.status);
+        ["active", "trialing"].includes(subscription.status);
 
       // A vendor may temporarily have more than one subscription (for
       // example, legacy duplicate checkouts). Removing one must not downgrade
