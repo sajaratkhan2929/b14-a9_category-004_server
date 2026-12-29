@@ -132,7 +132,7 @@ router.delete(
       .bookings()
       .updateMany(
         { serviceId: service._id, status: { $in: ["pending", "accepted"] } },
-        { $set: { status: "cancelled" } },
+        { $set: { status: "cancelled" }, $unset: { activeBookingKey: "" } },
       );
     await collections.services().deleteOne({ _id: service._id });
     res.json({ success: true, message: "Service deleted" });
