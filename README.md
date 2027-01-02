@@ -1,93 +1,108 @@
-# WedPlan: Wedding Planning Platform (Server)
+# WedPlan: Wedding Planning Platform — Server
 
-REST API for WedPlan, built with Express, TypeScript and MongoDB. It handles services, bookings, admin tools, JWT verification and Stripe subscriptions.
+WedPlan's REST API is built with Express, TypeScript, and MongoDB. It handles service listings, bookings, admin operations, authentication-token verification, and Stripe subscriptions.
 
 - **Live API:** https://b14-a9-category-004-server.vercel.app
-- **Live site:** https://b14-a9-category-004-client.vercel.app
-- **Client repository:** https://github.com/sajaratkhan2929/b14-a9_category-004_client
-- **Server repository:** https://github.com/sajaratkhan2929/b14-a9_category-004_server
+- **Live website:** https://b14-a9-category-004-client.vercel.app
+- **Client repository:** https://github.com/sajaratkhan2929/wedPlan
+- **Server repository:** https://github.com/sajaratkhan2929/wedPlan_server
 
-## Important Features
+## Features
 
-- JWT verification middleware (tokens issued by Better Auth, verified through its JWKS endpoint)
-- Role-based middleware for admin, vendor and customer, with role and blocked status always read from the database
-- Ownership checks on every update and delete, with 401 and 403 responses
-- Request validation with Zod
-- Services API: public listing with search, category and location filters, price sorting and pagination
-- Free plan limit of 3 active services, unlimited for Premium vendors
-- Bookings: duplicate request prevention, one-time accept/reject, customer cancellation of pending requests
-- Admin API: stats, user block and unblock, service review, read-only transactions
-- Stripe Checkout (test mode) with a signature-verified webhook. Premium is activated only by verified webhook events
+- Verify Better Auth JWTs through the client's JWKS endpoint.
+- Enforce role-based access for admins, vendors, and customers; read role and blocked status from the database.
+- Check resource ownership on protected updates and deletes.
+- Validate request payloads with Zod.
+- Provide public service listing with search, category/location filters, sorting, and pagination.
+- Enforce the Free plan limit of 3 active services and unlimited active services for Premium vendors.
+- Prevent duplicate booking requests and enforce one-time accept/reject actions.
+- Allow customers to cancel pending booking requests.
+- Provide admin statistics, user blocking/unblocking, service moderation, and read-only transaction views.
+- Integrate Stripe Checkout with signature-verified webhooks; Premium access changes only after verified Stripe events.
 
 ## Technology Stack
 
-Node.js, Express, TypeScript (ES modules), MongoDB, Zod, jose, Stripe, Vercel
+Node.js, Express, TypeScript (ES modules), MongoDB, Zod, jose, Stripe, and Vercel.
 
-## Installation
+## Getting Started
+
+### Prerequisites
+- Node.js (use a current supported LTS release)
+- npm
+- MongoDB connection string
+- Stripe test credentials for local payment testing
+
+### Installation
 
 ```bash
-git clone https://github.com/sajaratkhan2929/b14-a9_category-004_server.git
-cd b14-a9_category-004_server
+git clone https://github.com/sajaratkhan2929/wedPlan_server.git
+cd wedPlan_server
 npm install
 ```
 
-Copy `.env.example` to `.env` and fill in the values (see below).
+Copy `.env.example` to `.env` and fill in the values. Never commit real credentials.
 
-## How to Run Locally
+### Environment Variables
+
+| Variable | Description |
+|---|---|
+| `PORT` | API port; defaults to `5000` |
+| `NODE_ENV` | `development` or `production` |
+| `CLIENT_URL` | Exact client origin, used for CORS and token issuer checks |
+| `MONGODB_URI` | MongoDB connection string |
+| `DB_NAME` | MongoDB database name |
+| `STRIPE_SECRET_KEY` | Stripe secret key (use a test key for local testing) |
+| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
+| `ADMIN_EMAIL` | Email of the account promoted by the admin seed script |
+
+### Run Locally
 
 ```bash
 npm run dev
 ```
 
-The API runs on `http://localhost:5000`. Production build:
+The API runs at `http://localhost:5000`.
+
+### Build and Start
 
 ```bash
 npm run build
 npm start
 ```
 
-Create the admin account: sign up on the client with the admin email, set `ADMIN_EMAIL` in `.env`, then run:
+### Create the Admin Account
+
+Sign up on the client using the intended admin email, set `ADMIN_EMAIL` in `.env`, then run:
 
 ```bash
 npm run seed:admin
 ```
 
-For Stripe webhooks locally, install the Stripe CLI and run:
+### Test Stripe Webhooks Locally
+
+Install the Stripe CLI and forward the relevant events:
 
 ```bash
 stripe listen --forward-to http://127.0.0.1:5000/api/payments/webhook --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_failed,customer.subscription.updated,customer.subscription.deleted
 ```
 
-## Environment Variables
-
-Create `.env` (never commit it):
-
-| Variable                |          Description          |
-|-------------------------|-------------------------------|
-| `PORT`                  | Server port, default `5000`   |
-| `NODE_ENV`              | `development` or `production` |
-| `CLIENT_URL`            | Exact client URL, used for CORS and token issuer checks |
-| `MONGODB_URI`           |   MongoDB connection string   |
-| `DB_NAME`               | Database name, for example `wedplan` |
-| `STRIPE_SECRET_KEY`     | Stripe secret key (`sk_test_...`) |
-| `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret (`whsec_...`) |
-| `ADMIN_EMAIL`           | Email of the account promoted by `npm run seed:admin` |
-
 ## Required Application URLs
 
-- Stripe webhook endpoint: `https://b14-a9-category-004-server.vercel.app/api/payments/webhook`
-  - Events: `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`
-- Token verification keys: `{CLIENT_URL}/api/auth/jwks`
+- **Stripe webhook endpoint:** `https://b14-a9-category-004-server.vercel.app/api/payments/webhook`
+- **Webhook events:** `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_failed`, `customer.subscription.updated`, and `customer.subscription.deleted`.
+- **Token verification keys:** `{CLIENT_URL}/api/auth/jwks`
 
 ## API Overview
 
-|         Area                  |                Endpoints        |
-|-------------------------------|-----------------------------------------------------------------------------|
-|         Public                | `GET /api/services`, `GET /api/services/locations`, `GET /api/services/:id` |
-|         Customer              | `/api/bookings` |
-|         Vendor                | `/api/vendor/services`, `/api/vendor/bookings`, `/api/payments/*` |
-|         Admin                 | `/api/admin/stats`, `/api/admin/users`, `/api/admin/services`, `/api/admin/transactions` |
+| Area | Routes |
+|---|---|
+| Public | `GET /api/services`, `GET /api/services/locations`, `GET /api/services/:id` |
+| Customer | `/api/bookings` |
+| Vendor | `/api/vendor/services`, `/api/vendor/bookings`, `/api/payments/*` |
+| Admin | `/api/admin/stats`, `/api/admin/users`, `/api/admin/services`, `/api/admin/transactions` |
 
 ## Deployment
 
-Deployed on Vercel as a serverless function (`api/index.js` wraps the compiled app). Set all environment variables in the Vercel project settings, then redeploy.
+The API is deployed on Vercel as a serverless function (the `api/index.js` entry point wraps the compiled Express app). Configure all server environment variables in the Vercel project settings, including the exact production `CLIENT_URL`, MongoDB connection details, and Stripe secrets. Configure the Stripe webhook in the Stripe dashboard to use the endpoint above, then redeploy after changing environment variables.
+
+Never commit `.env` files, API keys, database credentials, or webhook secrets.
